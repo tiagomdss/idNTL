@@ -1,119 +1,107 @@
 import ldap from 'ldapjs';
 
 export const ldapConfig = {
-  url: process.env.LDAP_URL || 'ldap://dc01.int.ntl.com.br:7389',
-  bindDn: process.env.LDAP_BIND_DN || 'uid=Administrator,cn=users,dc=ntl,dc=com,dc=br',
-  bindPassword: process.env.LDAP_BIND_PASSWORD || '33028729',
-  baseDn: process.env.LDAP_BASE_DN || 'dc=ntl,dc=com,dc=br',
-  usersDn: process.env.LDAP_USERS_DN || 'ou=people,dc=ntl,dc=com,dc=br',
+  url: process.env.LDAP_URL || '',
+  bindDn: process.env.LDAP_BIND_DN || '',
+  bindPassword: process.env.LDAP_BIND_PASSWORD || '',
+  baseDn: process.env.LDAP_BASE_DN || '',
+  usersDn: process.env.LDAP_USERS_DN || '',
 };
 
 // Modo de simulação para desenvolvimento/testes
-export let useMockMode = false;
+export const useMockMode = ['test', 'development'].includes(process.env.NODE_ENV || '') && process.env.IDNTL_DEMO === 'true';
 
-export const mockUsers = [
-  { dn: 'uid=tiago.martins,ou=people,dc=ntl,dc=com,dc=br', uid: 'tiago.martins', cn: 'Tiago Martins', mail: 'tiago.martins@neeo.com.br', locked: false },
-  { dn: 'uid=wagner.calazans,ou=people,dc=ntl,dc=com,dc=br', uid: 'wagner.calazans', cn: 'Wagner Calazans', mail: 'wagner.calazans@neeo.com.br', locked: false },
-  { dn: 'uid=ana.silva,ou=people,dc=ntl,dc=com,dc=br', uid: 'ana.silva', cn: 'Ana Silva', mail: 'ana.silva@neeo.com.br', locked: false },
-  { dn: 'uid=lucas.oliveira,ou=people,dc=ntl,dc=com,dc=br', uid: 'lucas.oliveira', cn: 'Lucas Oliveira', mail: 'lucas.oliveira@neeo.com.br', locked: true },
+export const extendedAttributes = [
+  // ntlPerson
+  'brCpf',
+  'ntlClienteAlocado',
+  'ntlDataAdmissao',
+  'ntlDataContratacao',
+  'ntlMatricula',
+  'ntlMatriculaESocial',
+  'ntlNacionalidade',
+  'ntlNaturalidade',
+  'ntlDataNascimento',
+  'ntlGrauInstrucao',
+  'ntlEndereco',
+  'ntlNomePai',
+  'ntlNomeMae',
+  'ntlNomeConjuge',
+  'ntlCtps',
+  'ntlRg',
+  'ntlPis',
+  'ntlCargo',
+  'ntlCbo',
+  'ntlCentroCusto',
+  'ntlHorarioTrabalho',
+  'ntlSalarioInicial',
+  'ntlFgts',
+  'ntlPronouns',
+  'ntlPronunciation',
+  'ntlBiography',
+  'ntlLinkLinkedin',
+  'ntlLinkTwitter',
+  'ntlLinkX',
+  'ntlLinkDiscord',
+  'ntlLinkBluesky',
+  'ntlLinkMastodon',
+  'ntlLinkFediverso',
+  'ntlLinkGithub',
+  'ntlLinkOrcid',
+  // ntlSettings
+  'ntlFirstDayOfWeek',
+  'ntlTimeZone',
+  'ntlGitLabQuota',
+  'ntlNextcloudQuota',
+  'ntlTimeFormat',
+  'ntlRelativeDateTime',
+  'ntlGitCommitEmail',
+  'ntlProfilePrivate',
+  'ntlPrivateContributions',
+  'ntlShowAchievements'
 ];
 
-export const mockGroups = [
-  {
-    dn: 'cn=git-admin,cn=git,dc=ntl,dc=com,dc=br',
-    cn: 'git-admin',
-    service: 'git',
-    memberUid: ['tiago.martins', 'wagner.calazans'],
-    uniqueMember: [
-      'uid=tiago.martins,ou=people,dc=ntl,dc=com,dc=br',
-      'uid=wagner.calazans,ou=people,dc=ntl,dc=com,dc=br'
-    ]
-  },
-  {
-    dn: 'cn=git-user,cn=git,dc=ntl,dc=com,dc=br',
-    cn: 'git-user',
-    service: 'git',
-    memberUid: ['ana.silva'],
-    uniqueMember: ['uid=ana.silva,ou=people,dc=ntl,dc=com,dc=br']
-  },
-  {
-    dn: 'cn=git-auditor,cn=git,dc=ntl,dc=com,dc=br',
-    cn: 'git-auditor',
-    service: 'git',
-    memberUid: [],
-    uniqueMember: []
-  },
-  {
-    dn: 'cn=nextcloud-user,cn=nextcloud,dc=ntl,dc=com,dc=br',
-    cn: 'nextcloud-user',
-    service: 'nextcloud',
-    memberUid: ['wagner.calazans', 'lucas.oliveira'],
-    uniqueMember: [
-      'uid=wagner.calazans,ou=people,dc=ntl,dc=com,dc=br',
-      'uid=lucas.oliveira,ou=people,dc=ntl,dc=com,dc=br'
-    ]
-  },
-  {
-    dn: 'cn=vpn-user,cn=vpn,dc=ntl,dc=com,dc=br',
-    cn: 'vpn-user',
-    service: 'vpn',
-    memberUid: ['tiago.martins', 'wagner.calazans', 'lucas.oliveira'],
-    uniqueMember: [
-      'uid=tiago.martins,ou=people,dc=ntl,dc=com,dc=br',
-      'uid=wagner.calazans,ou=people,dc=ntl,dc=com,dc=br',
-      'uid=lucas.oliveira,ou=people,dc=ntl,dc=com,dc=br'
-    ]
-  }
-];
+// Fictitious fixtures; never substituted for failed real directory operations.
+export const mockUsers: any[] = useMockMode ? [
+  { uid:'demo.admin', cn:'Admin de demonstração', dn:'uid=demo.admin,ou=people,dc=example,dc=test', locked:false, givenName:'Admin', sn:'Demo', mail:'admin@example.invalid' },
+  { uid:'demo.user', cn:'Pessoa de demonstração', dn:'uid=demo.user,ou=people,dc=example,dc=test', locked:false, givenName:'Pessoa', sn:'Demo', mail:'user@example.invalid' }
+] : [];
+export const mockGroups = useMockMode ? [
+  { cn:'exemplo', dn:'cn=exemplo,ou=groups,dc=example,dc=test', memberUid:['demo.admin'], uniqueMember:[mockUsers[0].dn], service:'demo' },
+] : [];
 
-// Função auxiliar para criar cliente LDAP com Promises
-export function createLdapClient(): Promise<any> {
-  return new Promise((resolve, reject) => {
-    if (useMockMode) {
-      return reject(new Error('Modo simulação ativo'));
-    }
+function validatedDirectoryUrl() {
+  if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') throw new Error('Validação TLS obrigatória');
+  const url = new URL(ldapConfig.url);
+  if (url.protocol !== 'ldaps:' || url.username || url.password || url.search || url.hash || (url.pathname && url.pathname !== '/'))
+    throw new Error('Configure LDAP_URL com LDAPS');
+  if (!ldapConfig.baseDn || !ldapConfig.usersDn || !ldapConfig.bindDn || !ldapConfig.bindPassword)
+    throw new Error('Configuração LDAP incompleta');
+  return url.toString();
+}
 
-    const client = ldap.createClient({
-      url: ldapConfig.url,
-      timeout: 3000,
-      connectTimeout: 3000
-    });
-
-    client.on('error', (err: any) => {
-      console.warn('Erro na conexão LDAP:', err.message);
-    });
-
-    client.bind(ldapConfig.bindDn, ldapConfig.bindPassword, (err: any) => {
-      if (err) {
-        client.destroy();
-        reject(err);
-      } else {
-        resolve(client);
-      }
+function bindClient(dn: string, password: string): Promise<any> {
+  if (useMockMode || !dn || !password) return Promise.reject(new Error('LDAP não configurado'));
+  return new Promise((resolve,reject) => {
+    const client=ldap.createClient({url:validatedDirectoryUrl(),timeout:5000,connectTimeout:5000,tlsOptions:{rejectUnauthorized:true,minVersion:'TLSv1.2'}});
+    // ldapjs emits both callbacks and connection events; never log binds or entries.
+    client.on('error', () => {});
+    client.bind(dn,password,(err:any) => {
+      if (err) { client.destroy(); reject(err); return; }
+      resolve(client);
     });
   });
 }
+export function createLdapClient() { return bindClient(ldapConfig.bindDn,ldapConfig.bindPassword); }
+export function createUserLdapClient(dn:string,password:string) { return bindClient(dn,password); }
 
-// Auto-verificação de conexão ao carregar
-export function setMockMode(val: boolean) {
-  useMockMode = val;
-}
-
-createLdapClient()
-  .then((client) => {
-    console.log('✅ Conexão bem sucedida com o LDAP no Nuxt 4!');
-    client.destroy();
-  })
-  .catch((err) => {
-    console.warn('⚠️ Falha ao conectar ao LDAP. Ativando MODO SIMULAÇÃO no Nuxt 4.', err.message);
-    useMockMode = true;
-  });
+const schemaNames = new Map([...extendedAttributes, 'entryUUID','uid','cn','sn','mail','givenName','displayName','uidNumber','sambaSID','sambaAcctFlags','pwdAccountLockedTime','memberUid','uniqueMember','telephoneNumber','mobile','department','title'].map(n => [n.toLowerCase(),n]));
 
 export function parseLdapEntry(entry: any) {
-  const obj: any = {};
+  const obj: any = Object.create(null);
   if (entry && entry.attributes) {
     entry.attributes.forEach((attr: any) => {
-      obj[attr.type] = attr.values;
+      const k=String(attr.type); obj[schemaNames.get(k.toLowerCase()) || k] = attr.values;
     });
   }
   return obj;

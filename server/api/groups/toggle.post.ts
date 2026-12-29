@@ -1,11 +1,15 @@
+import { userRecord, searchOne } from '../../utils/directory-identity';
+import { requireAdmin } from '../../utils/id-auth';
 import ldap from 'ldapjs';
-import { useMockMode, mockGroups, createLdapClient } from '../../utils/ldap';
+import { useMockMode, mockGroups, mockUsers, createLdapClient, ldapConfig } from '../../utils/ldap';
 
 export default defineEventHandler(async (event) => {
+  await requireAdmin(event);
   const body = await readBody(event);
-  const { groupDn, username, userDn, action } = body;
+  const { groupDn, username, action } = body;
+  let userDn: string;
 
-  if (!groupDn || !username || !userDn || !action) {
+  if (!groupDn || !username || !action) {
     throw createError({ statusCode: 400, message: 'Parâmetros ausentes: groupDn, username, userDn, action' });
   }
 
@@ -14,6 +18,9 @@ export default defineEventHandler(async (event) => {
   }
 
   if (useMockMode) {
+    const user = mockUsers.find(u => u.uid===username);
+    if (!user) throw createError({statusCode:404,message:'Conta não encontrada'});
+    userDn=user.dn;
     const group = mockGroups.find(g => g.dn === groupDn);
     if (!group) {
       throw createError({ statusCode: 404, message: 'Grupo não encontrado no modo simulação' });
@@ -36,13 +43,21 @@ export default defineEventHandler(async (event) => {
 
   let client;
   try {
+    let inScope = false;
+    try { inScope = typeof groupDn === 'string' && ldap.parseDN(groupDn).childOf(ldapConfig.baseDn); } catch {}
+    if (!inScope) throw createError({statusCode:400,message:'Grupo inválido'});
     client = await createLdapClient();
+    const user = await userRecord(client, username);
+    if (!user) throw createError({statusCode:404,message:'Conta não encontrada'});
+    userDn=user.dn;
+    const group = await searchOne(client,groupDn,{scope:'base',filter:'(|(objectClass=posixGroup)(objectClass=univentionGroup)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames))',attributes:['cn']});
+    if (!group) throw createError({statusCode:404,message:'Grupo não encontrado'});
 
     const change1 = new ldap.Change({
       operation: action === 'add' ? 'add' : 'delete',
       modification: new ldap.Attribute({
         type: 'memberUid',
-        values: [username]
+        values: [user.uid]
       })
     });
 
@@ -54,18 +69,17 @@ export default defineEventHandler(async (event) => {
       })
     });
 
-    return new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       client.modify(groupDn, [change1, change2], (err: any) => {
         client.destroy();
         if (err) {
-          console.error('Erro ao modificar LDAP:', err);
-          return reject(createError({ statusCode: 500, message: err.message }));
+          return reject(createError({ statusCode: 500, message: 'Falha na operação de diretório' }));
         }
         resolve({ success: true, message: `Usuário ${username} atualizado no grupo com sucesso!` });
       });
     });
   } catch (error: any) {
     if (client) client.destroy();
-    throw createError({ statusCode: 500, message: error.message });
+    throw createError({ statusCode: 500, message: 'Falha na operação de diretório' });
   }
 });

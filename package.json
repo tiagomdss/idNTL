@@ -13,7 +13,7 @@
     "ldapjs": "^3.0.7",
     "lucide-vue-next": "^0.395.0",
     "nuxt": "^3.12.2",
-    "ssh2": "^1.17.0"
+    "sharp": "0.34.5"
   },
   "devDependencies": {
     "@types/node": "^20.14.9",

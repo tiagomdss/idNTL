@@ -1,6 +1,8 @@
-import { useMockMode, mockUsers, createLdapClient, ldapConfig, parseLdapEntry, isUserLocked } from '../utils/ldap';
+import { requireAdmin } from '../utils/id-auth';
+import { useMockMode, mockUsers, createLdapClient, ldapConfig, parseLdapEntry, isUserLocked, extendedAttributes } from '../utils/ldap';
 
 export default defineEventHandler(async (event) => {
+  await requireAdmin(event);
   if (useMockMode) {
     return mockUsers;
   }
@@ -9,21 +11,22 @@ export default defineEventHandler(async (event) => {
   try {
     client = await createLdapClient();
 
-    return new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const opts = {
         filter: '(&(objectClass=person)(uid=*))',
         scope: 'sub',
         attributes: [
           'dn', 'uid', 'cn', 'givenName', 'sn', 'mail',
           'telephoneNumber', 'mobile', 'title', 'department',
-          'pwdAccountLockedTime', 'sambaAcctFlags'
+          'pwdAccountLockedTime', 'sambaAcctFlags',
+          ...extendedAttributes
         ]
       };
 
       client.search(ldapConfig.usersDn, opts, (err: any, searchRes: any) => {
         if (err) {
           client.destroy();
-          return reject(createError({ statusCode: 500, message: err.message }));
+          return reject(createError({ statusCode: 500, message: 'Falha na operação de diretório' }));
         }
 
         const users: any[] = [];
@@ -32,8 +35,8 @@ export default defineEventHandler(async (event) => {
             if (!entry) return;
             const obj = parseLdapEntry(entry);
             const dn = entry.dn ? entry.dn.toString() : '';
-            console.log('-> Usuário encontrado no LDAP:', dn);
-            users.push({
+
+            const userObj: any = {
               dn,
               uid: obj.uid?.[0] || '',
               cn: obj.cn?.[0] || '',
@@ -45,19 +48,23 @@ export default defineEventHandler(async (event) => {
               title: obj.title?.[0] || '',
               department: obj.department?.[0] || '',
               locked: isUserLocked(obj)
+            };
+
+            // Adiciona atributos customizados se existirem no objeto LDAP
+            extendedAttributes.forEach((attr: string) => {
+              userObj[attr] = obj[attr]?.[0] || '';
             });
+
+            users.push(userObj);
           } catch (e) {
-            console.error('Erro ao processar entrada de usuário LDAP:', e);
           }
         });
         searchRes.on('error', (searchErr: any) => {
-          console.error('-> Erro na busca de usuários LDAP:', searchErr);
           client.destroy();
-          reject(createError({ statusCode: 500, message: searchErr.message }));
+          reject(createError({ statusCode: 500, message: 'Falha na operação de diretório' }));
         });
 
         searchRes.on('end', () => {
-          console.log('-> Busca de usuários finalizada. Total:', users.length);
           client.destroy();
           resolve(users);
       });
@@ -65,6 +72,6 @@ export default defineEventHandler(async (event) => {
     });
   } catch (error: any) {
     if (client) client.destroy();
-    throw createError({ statusCode: 500, message: error.message });
+    throw createError({ statusCode: 500, message: 'Falha na operação de diretório' });
   }
 });

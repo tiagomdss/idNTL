@@ -1,6 +1,8 @@
+import { requireAdmin } from '../utils/id-auth';
 import { useMockMode, mockGroups, createLdapClient, ldapConfig, parseLdapEntry } from '../utils/ldap';
 
 export default defineEventHandler(async (event) => {
+  await requireAdmin(event);
   if (useMockMode) {
     return mockGroups;
   }
@@ -9,7 +11,7 @@ export default defineEventHandler(async (event) => {
   try {
     client = await createLdapClient();
 
-    return new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const opts = {
         filter: '(|(objectClass=posixGroup)(objectClass=univentionGroup)(objectClass=groupOfNames))',
         scope: 'sub',
@@ -19,7 +21,7 @@ export default defineEventHandler(async (event) => {
       client.search(ldapConfig.baseDn, opts, (err: any, searchRes: any) => {
         if (err) {
           client.destroy();
-          return reject(createError({ statusCode: 500, message: err.message }));
+          return reject(createError({ statusCode: 500, message: 'Falha na operação de diretório' }));
         }
 
         const groups: any[] = [];
@@ -29,7 +31,6 @@ export default defineEventHandler(async (event) => {
             if (!entry) return;
             const obj = parseLdapEntry(entry);
             const dn = entry.dn ? entry.dn.toString() : '';
-            console.log('-> Grupo encontrado no LDAP:', dn);
             
             let service = 'outros';
             const parts = dn.toLowerCase().split(',');
@@ -61,18 +62,15 @@ export default defineEventHandler(async (event) => {
               uniqueMember
             });
           } catch (e) {
-            console.error('Erro ao processar entrada de grupo LDAP:', e);
           }
         });
 
         searchRes.on('error', (searchErr: any) => {
-          console.error('-> Erro no evento de busca do LDAP:', searchErr);
           client.destroy();
-          reject(createError({ statusCode: 500, message: searchErr.message }));
+          reject(createError({ statusCode: 500, message: 'Falha na operação de diretório' }));
         });
 
         searchRes.on('end', () => {
-          console.log('-> Busca finalizada. Total de grupos carregados:', groups.length);
           client.destroy();
           resolve(groups);
         });
@@ -80,6 +78,6 @@ export default defineEventHandler(async (event) => {
     });
   } catch (error: any) {
     if (client) client.destroy();
-    throw createError({ statusCode: 500, message: error.message });
+    throw createError({ statusCode: 500, message: 'Falha na operação de diretório' });
   }
 });
